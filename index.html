@@ -229,7 +229,21 @@ grid-template-rows:repeat(13,minmax(0,1fr));
   min-height: 14px;
   gap: 1px;
 }
-
+  
+#board .tile .pawn {
+  display: inline-block;
+  width: auto;
+  height: auto;
+  margin: 0 2px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 2px 4px #0009;
+  font-family: Georgia, serif;
+  font-size: clamp(18px, 2vw, 27px);
+  line-height: 1;
+  text-shadow: 0 2px 2px #000b, 0 0 2px #fff;
+}
+  
 </style>
 </head>
 <body>
@@ -632,8 +646,10 @@ function renderBoard(game) {
     here.forEach(player => {
       const pawn = document.createElement("span");
       pawn.className = "pawn";
-      pawn.style.background = player.color;
-      pawn.title = player.name;
+     pawn.textContent = "♟";
+pawn.style.color = player.color;
+pawn.style.background = "transparent";
+pawn.title = player.name;
       tokens.appendChild(pawn);
     });
 
