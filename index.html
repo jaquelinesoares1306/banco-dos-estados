@@ -183,13 +183,54 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #rollButton{font-size:18px}
 footer{text-align:center;color:#8195a8;padding:20px;font-size:12px}
  #board{
-  grid-template-columns:repeat(11,minmax(0,1fr));
-  grid-template-rows:repeat(11,minmax(0,1fr));
+ grid-template-columns:repeat(13,minmax(0,1fr));
+grid-template-rows:repeat(13,minmax(0,1fr));
   gap:4px;
  }
  .tile{min-height:120px;padding:10px}
  .tile strong{font-size:14px}
  .tile small{font-size:11px}
+
+
+/* Ajustes das casas retangulares */
+#board .tile {
+  min-width: 0;
+  min-height: 0;
+  padding: 3px;
+  border-radius: 5px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+#board .tile strong {
+  font-size: clamp(6px, 0.75vw, 11px);
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+#board .tile small {
+  font-size: clamp(5px, 0.55vw, 8px);
+  line-height: 1;
+}
+
+#board .tile .pawn {
+  width: 11px;
+  height: 16px;
+  margin: 1px;
+  border-width: 1px;
+}
+
+#board .tokens {
+  min-height: 14px;
+  gap: 1px;
+}
+
+  
 }
 </style>
 </head>
