@@ -16,6 +16,43 @@ const ADMIN_KEY = process.env.ADMIN_KEY;
 const CASH_START = 2000;
 const CASH_LIMIT = 5000;
 
+const PLAYER_COLORS = [
+  "#ff5252",
+  "#42a5f5",
+  "#66bb6a",
+  "#ffca28"
+];
+
+const prices = {
+  "Acre": 220,
+  "Amapá": 220,
+  "Roraima": 240,
+  "Tocantins": 280,
+  "Rondônia": 300,
+  "Amazonas": 380,
+  "Pará": 400,
+  "Sergipe": 240,
+  "Alagoas": 260,
+  "Piauí": 280,
+  "Rio Grande do Norte": 300,
+  "Paraíba": 320,
+  "Maranhão": 340,
+  "Ceará": 380,
+  "Pernambuco": 420,
+  "Bahia": 460,
+  "Mato Grosso do Sul": 320,
+  "Mato Grosso": 360,
+  "Goiás": 400,
+  "Distrito Federal": 500,
+  "Espírito Santo": 400,
+  "Minas Gerais": 520,
+  "Rio de Janeiro": 560,
+  "São Paulo": 600,
+  "Santa Catarina": 440,
+  "Paraná": 480,
+  "Rio Grande do Sul": 500
+};
+
 const board = [
   { name: "INÍCIO", type: "start" },
   { name: "Acre", type: "state", region: "Norte" },
@@ -57,7 +94,13 @@ const board = [
   { name: "Santa Catarina", type: "state", region: "Sul" },
   { name: "Paraná", type: "state", region: "Sul" },
   { name: "Rio Grande do Sul", type: "state", region: "Sul" }
-];
+].map(space => {
+  if (space.type === "state") {
+    space.price = prices[space.name];
+    space.rent = Math.round(space.price * 0.10);
+  }
+  return space;
+});
 
 function makeCode() {
   let code;
@@ -78,7 +121,8 @@ function publicPlayers(room) {
     host: p.host,
     position: p.position,
     cash: p.cash,
-    jailed: p.jailed
+    jailed: p.jailed,
+    color: p.color
   }));
 }
 
@@ -89,14 +133,27 @@ function gameState(room) {
     players: publicPlayers(room),
     currentTurn: room.currentTurn,
     lastRoll: room.lastRoll,
-    started: room.started
+    started: room.started,
+    properties: room.properties,
+    pendingPurchase: room.pendingPurchase
+      ? {
+          position: room.pendingPurchase.position,
+          playerName: room.pendingPurchase.playerName,
+          price: room.pendingPurchase.price,
+          rent: room.pendingPurchase.rent
+        }
+      : null,
+    notice: room.notice || ""
   };
 }
 
 function broadcastRoom(code, payload) {
   const message = JSON.stringify(payload);
   wss.clients.forEach(client => {
-    if (client.readyState === WebSocket.OPEN && client.roomCode === code) {
+    if (
+      client.readyState === WebSocket.OPEN &&
+      client.roomCode === code
+    ) {
       client.send(message);
     }
   });
@@ -106,10 +163,19 @@ function broadcastGame(code, room) {
   broadcastRoom(code, gameState(room));
 }
 
+function advanceTurn(room) {
+  room.pendingPurchase = null;
+  room.currentTurn =
+    (room.currentTurn + 1) % room.players.length;
+}
+
 function startGame(room) {
   room.started = true;
   room.currentTurn = 0;
   room.lastRoll = null;
+  room.properties = {};
+  room.pendingPurchase = null;
+  room.notice = "A partida começou! Boa sorte a todos.";
 
   room.players.forEach(player => {
     player.position = 0;
@@ -144,7 +210,10 @@ app.post("/api/rooms", (req, res) => {
     players: [],
     started: false,
     currentTurn: 0,
-    lastRoll: null
+    lastRoll: null,
+    properties: {},
+    pendingPurchase: null,
+    notice: ""
   });
 
   res.json({ success: true, code });
@@ -156,15 +225,21 @@ app.post("/api/join", (req, res) => {
   const room = rooms.get(roomCode);
 
   if (!room) {
-    return res.status(404).json({ error: "Sala não encontrada." });
+    return res.status(404).json({
+      error: "Sala não encontrada."
+    });
   }
 
   if (room.password !== password) {
-    return res.status(401).json({ error: "Senha incorreta." });
+    return res.status(401).json({
+      error: "Senha incorreta."
+    });
   }
 
   if (room.started) {
-    return res.status(400).json({ error: "A partida já começou." });
+    return res.status(400).json({
+      error: "A partida já começou."
+    });
   }
 
   if (room.players.length >= 4) {
@@ -174,7 +249,9 @@ app.post("/api/join", (req, res) => {
   }
 
   if (!name || !name.trim()) {
-    return res.status(400).json({ error: "Digite seu nome." });
+    return res.status(400).json({
+      error: "Digite seu nome."
+    });
   }
 
   const cleanName = name.trim().slice(0, 18);
@@ -194,7 +271,8 @@ app.post("/api/join", (req, res) => {
     host: room.players.length === 0,
     position: 0,
     cash: CASH_START,
-    jailed: false
+    jailed: false,
+    color: PLAYER_COLORS[room.players.length]
   };
 
   room.players.push(player);
@@ -286,12 +364,22 @@ wss.on("connection", (socket, request) => {
     }
 
     if (data.type === "roll" && room.started) {
-      const playerIndex = room.players.findIndex(p => p.id === token);
+      const playerIndex = room.players.findIndex(
+        p => p.id === token
+      );
 
       if (playerIndex !== room.currentTurn) {
         socket.send(JSON.stringify({
           type: "notice",
           message: "Aguarde sua vez de jogar."
+        }));
+        return;
+      }
+
+      if (room.pendingPurchase) {
+        socket.send(JSON.stringify({
+          type: "notice",
+          message: "Decida primeiro se deseja comprar o estado."
         }));
         return;
       }
@@ -320,18 +408,114 @@ wss.on("connection", (socket, request) => {
 
       current.position = newPosition;
 
+      const destination = board[newPosition];
+
       room.lastRoll = {
         player: current.name,
         die1,
         die2,
         total,
-        destination: board[newPosition].name
+        destination: destination.name
       };
 
-      room.currentTurn =
-        (room.currentTurn + 1) % room.players.length;
+      room.notice = `${current.name} chegou em ${destination.name}.`;
+
+      if (destination.type === "state") {
+        const owner = room.properties[newPosition];
+
+        if (!owner) {
+          room.pendingPurchase = {
+            position: newPosition,
+            playerToken: current.id,
+            playerName: current.name,
+            price: destination.price,
+            rent: destination.rent
+          };
+
+          room.notice =
+            `${current.name} pode comprar ${destination.name} por R$ ${destination.price}.`;
+        } else if (owner.ownerName !== current.name) {
+          const payment = destination.rent;
+          const paid = Math.min(current.cash, payment);
+
+          current.cash -= paid;
+
+          const ownerPlayer = room.players.find(
+            p => p.name === owner.ownerName
+          );
+
+          if (ownerPlayer) {
+            ownerPlayer.cash = Math.min(
+              CASH_LIMIT,
+              ownerPlayer.cash + paid
+            );
+          }
+
+          room.notice =
+            `${current.name} pagou R$ ${paid} de aluguel para ${owner.ownerName}.`;
+
+          advanceTurn(room);
+        } else {
+          room.notice =
+            `${current.name} chegou ao próprio estado.`;
+          advanceTurn(room);
+        }
+      } else {
+        advanceTurn(room);
+      }
 
       broadcastGame(code, room);
+    }
+
+    if (data.type === "buy" && room.started) {
+      const pending = room.pendingPurchase;
+
+      if (
+        !pending ||
+        pending.playerToken !== token ||
+        room.players[room.currentTurn].id !== token
+      ) {
+        socket.send(JSON.stringify({
+          type: "notice",
+          message: "Não há compra disponível para você."
+        }));
+        return;
+      }
+
+      if (current.cash < pending.price) {
+        room.notice =
+          "Saldo insuficiente para comprar este estado. Você pode passar a vez.";
+        broadcastGame(code, room);
+        return;
+      }
+
+      current.cash -= pending.price;
+
+      room.properties[pending.position] = {
+        ownerName: current.name,
+        ownerColor: current.color
+      };
+
+      room.notice =
+        `${current.name} comprou ${board[pending.position].name} por R$ ${pending.price}.`;
+
+      advanceTurn(room);
+      broadcastGame(code, room);
+    }
+
+    if (data.type === "pass_purchase" && room.started) {
+      const pending = room.pendingPurchase;
+
+      if (
+        pending &&
+        pending.playerToken === token &&
+        room.players[room.currentTurn].id === token
+      ) {
+        room.notice =
+          `${current.name} decidiu não comprar ${board[pending.position].name}.`;
+        advanceTurn(room);
+        broadcastGame(code, room);
+      }
     }
 
     if (data.type === "chat") {
