@@ -26,6 +26,23 @@ function makeToken() {
   return crypto.randomBytes(24).toString("hex");
 }
 
+function publicPlayers(room) {
+  return room.players.map(p => ({
+    name: p.name,
+    ready: p.ready,
+    host: p.host
+  }));
+}
+
+function broadcastRoom(code, payload) {
+  const message = JSON.stringify(payload);
+  wss.clients.forEach(client => {
+    if (client.readyState === WebSocket.OPEN && client.roomCode === code) {
+      client.send(message);
+    }
+  });
+}
+
 app.get("/api/status", (req, res) => {
   res.json({ online: true, game: "Banco dos Estados" });
 });
@@ -42,56 +59,44 @@ app.post("/api/rooms", (req, res) => {
   }
 
   const code = makeCode();
+  rooms.set(code, { password, players: [], started: false });
 
-  rooms.set(code, {
-    password,
-    players: [],
-    started: false
-  });
-
-  res.json({
-    success: true,
-    code,
-    message: "Sala criada com sucesso!"
-  });
+  res.json({ success: true, code });
 });
 
 app.post("/api/join", (req, res) => {
   const { name, code, password } = req.body;
-  const room = rooms.get(String(code || "").toUpperCase());
+  const roomCode = String(code || "").toUpperCase();
+  const room = rooms.get(roomCode);
 
-  if (!room) {
-    return res.status(404).json({ error: "Sala não encontrada." });
-  }
+  if (!room) return res.status(404).json({ error: "Sala não encontrada." });
+  if (room.password !== password) return res.status(401).json({ error: "Senha incorreta." });
+  if (room.started) return res.status(400).json({ error: "A partida já começou." });
+  if (room.players.length >= 4) return res.status(400).json({ error: "Limite de 4 jogadores atingido." });
+  if (!name || !name.trim()) return res.status(400).json({ error: "Digite seu nome." });
 
-  if (room.password !== password) {
-    return res.status(401).json({ error: "Senha incorreta." });
-  }
+  const cleanName = name.trim().slice(0, 18);
 
-  if (room.started) {
-    return res.status(400).json({ error: "A partida já começou." });
-  }
-
-  if (room.players.length >= 4) {
-    return res.status(400).json({ error: "A sala está cheia." });
-  }
-
-  if (!name || !name.trim()) {
-    return res.status(400).json({ error: "Digite seu nome." });
+  if (room.players.some(p => p.name.toLowerCase() === cleanName.toLowerCase())) {
+    return res.status(409).json({ error: "Esse nome já está sendo usado na sala." });
   }
 
   const player = {
     id: makeToken(),
-    name: name.trim().slice(0, 18)
+    name: cleanName,
+    ready: false,
+    host: room.players.length === 0
   };
 
   room.players.push(player);
+  broadcastRoom(roomCode, { type: "room_update", players: publicPlayers(room) });
 
   res.json({
     success: true,
     token: player.id,
-    code: String(code).toUpperCase(),
-    players: room.players.map(p => p.name)
+    code: roomCode,
+    host: player.host,
+    players: publicPlayers(room)
   });
 });
 
@@ -100,8 +105,9 @@ wss.on("connection", (socket, request) => {
   const code = (url.searchParams.get("code") || "").toUpperCase();
   const token = url.searchParams.get("token");
   const room = rooms.get(code);
+  const player = room && room.players.find(p => p.id === token);
 
-  if (!room || !room.players.some(p => p.id === token)) {
+  if (!room || !player) {
     socket.close(1008, "Acesso não autorizado");
     return;
   }
@@ -110,31 +116,59 @@ wss.on("connection", (socket, request) => {
   socket.playerToken = token;
 
   socket.send(JSON.stringify({
-    type: "connected",
-    players: room.players.map(p => p.name)
+    type: "room_update",
+    players: publicPlayers(room),
+    started: room.started
   }));
 
-  socket.on("message", message => {
+  socket.on("message", raw => {
     let data;
     try {
-      data = JSON.parse(message);
+      data = JSON.parse(raw);
     } catch {
       return;
     }
 
-    if (data.type === "chat") {
-      const player = room.players.find(p => p.id === token);
-      if (!player) return;
+    const current = room.players.find(p => p.id === token);
+    if (!current) return;
 
-      wss.clients.forEach(client => {
-        if (client.readyState === WebSocket.OPEN &&
-            client.roomCode === code) {
-          client.send(JSON.stringify({
-            type: "chat",
-            player: player.name,
-            message: String(data.message || "").slice(0, 300)
-          }));
-        }
+    if (data.type === "ready" && !room.started) {
+      current.ready = Boolean(data.ready);
+      broadcastRoom(code, { type: "room_update", players: publicPlayers(room) });
+    }
+
+    if (data.type === "start") {
+      const allReady = room.players.length >= 2 &&
+        room.players.every(p => p.ready);
+
+      if (!current.host) {
+        socket.send(JSON.stringify({
+          type: "notice",
+          message: "Somente o anfitrião pode iniciar."
+        }));
+        return;
+      }
+
+      if (!allReady) {
+        socket.send(JSON.stringify({
+          type: "notice",
+          message: "São necessários pelo menos 2 jogadores e todos devem estar prontos."
+        }));
+        return;
+      }
+
+      room.started = true;
+      broadcastRoom(code, {
+        type: "game_started",
+        message: "A partida vai começar!"
+      });
+    }
+
+    if (data.type === "chat") {
+      broadcastRoom(code, {
+        type: "chat",
+        player: current.name,
+        message: String(data.message || "").slice(0, 300)
       });
     }
   });
