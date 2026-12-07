@@ -1,0 +1,13 @@
+
+services:
+  - type: web
+    name: banco-dos-estados
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_KEY
+        sync: false
