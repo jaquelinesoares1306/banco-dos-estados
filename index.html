@@ -514,10 +514,10 @@ function renderGamePlayers(game){
 }
 
 
+
 function renderBoard(game) {
   const boardElement = document.getElementById("board");
   boardElement.innerHTML = "";
-
   boardElement.className = "board3d";
 
   const center = document.createElement("div");
@@ -533,25 +533,49 @@ function renderBoard(game) {
     const tile = document.createElement("div");
     tile.className = "tile " + space.type;
 
-    // Distribui os 40 espaços ao redor do tabuleiro
-    let row, col;
+    let row, col, rowSpan = 1, colSpan = 1;
 
-    if (index <= 10) {
-      row = 1;
-      col = index + 1;
-    } else if (index <= 19) {
-      row = index - 9;
-      col = 11;
-    } else if (index <= 30) {
-      row = 11;
-      col = 31 - index;
-    } else {
-      row = 41 - index;
-      col = 1;
+    // Cantos e casas da parte superior
+    if (index === 0) {
+      row = 1; col = 1;
+      rowSpan = 2; colSpan = 2;
+    } else if (index <= 9) {
+      row = 1; col = index + 2;
+      rowSpan = 2;
+    } else if (index === 10) {
+      row = 1; col = 12;
+      rowSpan = 2; colSpan = 2;
     }
 
-    tile.style.gridRow = row;
-    tile.style.gridColumn = col;
+    // Lateral direita
+    else if (index <= 19) {
+      row = index - 8; col = 12;
+      colSpan = 2;
+    }
+
+    // Canto inferior direito
+    else if (index === 20) {
+      row = 12; col = 12;
+      rowSpan = 2; colSpan = 2;
+    }
+
+    // Parte inferior
+    else if (index <= 29) {
+      row = 12; col = 32 - index;
+      rowSpan = 2;
+    } else if (index === 30) {
+      row = 12; col = 1;
+      rowSpan = 2; colSpan = 2;
+    }
+
+    // Lateral esquerda
+    else {
+      row = 42 - index; col = 1;
+      colSpan = 2;
+    }
+
+    tile.style.gridRow = `${row} / span ${rowSpan}`;
+    tile.style.gridColumn = `${col} / span ${colSpan}`;
 
     const title = document.createElement("strong");
     title.textContent = space.name;
