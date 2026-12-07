@@ -1,0 +1,131 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Banco dos Estados</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#101b2b;
+ color:#fff;
+ min-height:100vh;
+}
+header{
+ text-align:center;
+ padding:30px 15px 20px;
+ background:linear-gradient(135deg,#123d35,#102b45);
+ border-bottom:3px solid #d8b45b;
+}
+.logo{font-size:42px}
+h1{margin:8px 0;color:#f2d27b;font-size:30px}
+header p{color:#d8e2e8;margin:5px}
+main{max-width:480px;margin:25px auto;padding:15px}
+.card{
+ background:#1b2b40;
+ border:1px solid #38516a;
+ border-radius:15px;
+ padding:22px;
+ margin-bottom:18px;
+}
+h2{color:#f2d27b;margin-top:0;font-size:20px}
+label{display:block;margin:14px 0 6px;color:#dce5ed}
+input{
+ width:100%;padding:14px;border-radius:8px;
+ border:1px solid #62768a;background:#101b2b;
+ color:white;font-size:16px;
+}
+button{
+ width:100%;padding:15px;margin-top:14px;
+ border:0;border-radius:9px;
+ background:#d8b45b;color:#182536;
+ font-size:16px;font-weight:bold;
+ cursor:pointer;
+}
+button.secondary{background:#29445e;color:white}
+button:active{transform:scale(.98)}
+.note{font-size:13px;color:#aebdca;line-height:1.5}
+#message{
+ display:none;padding:12px;border-radius:8px;
+ background:#30465b;margin-top:15px;line-height:1.5;
+}
+footer{text-align:center;color:#8195a8;padding:20px;font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">🏦</div>
+ <h1>BANCO DOS ESTADOS</h1>
+ <p>O Brasil inteiro é seu tabuleiro!</p>
+</header>
+
+<main>
+ <section class="card">
+  <h2>🎲 Entrar no jogo</h2>
+  <label for="player">Nome do jogador</label>
+  <input id="player" maxlength="18" placeholder="Digite seu nome">
+
+  <label for="room">Código da sala</label>
+  <input id="room" maxlength="12" placeholder="Código da partida">
+
+  <label for="password">Senha da sala</label>
+  <input id="password" type="password" placeholder="Senha da partida">
+
+  <button onclick="joinRoom()">ENTRAR NA PARTIDA</button>
+ </section>
+
+ <section class="card">
+  <h2>🔐 Criar uma sala</h2>
+  <p class="note">Área exclusiva do administrador. Até 4 jogadores podem participar de cada partida.</p>
+
+  <label for="admin">Chave do administrador</label>
+  <input id="admin" type="password" placeholder="Chave de acesso">
+
+  <label for="newpassword">Senha para os jogadores</label>
+  <input id="newpassword" type="password" placeholder="Crie uma senha para a sala">
+
+  <button class="secondary" onclick="createRoom()">CRIAR NOVA SALA</button>
+ </section>
+
+ <div id="message"></div>
+</main>
+
+<footer>
+ Banco dos Estados • Jogo de estratégia e negociação
+</footer>
+
+<script>
+function message(text){
+ const box=document.getElementById("message");
+ box.style.display="block";
+ box.textContent=text;
+}
+
+async function createRoom(){
+ const admin=document.getElementById("admin").value.trim();
+ const password=document.getElementById("newpassword").value;
+ if(!admin || !password){
+  message("Preencha a chave do administrador e a senha da sala.");
+  return;
+ }
+ message("A criação de salas será ativada quando conectarmos o servidor do jogo.");
+}
+
+async function joinRoom(){
+ const player=document.getElementById("player").value.trim();
+ const room=document.getElementById("room").value.trim();
+ const password=document.getElementById("password").value;
+ if(!player || !room || !password){
+  message("Preencha seu nome, o código e a senha da sala.");
+  return;
+ }
+ message("A entrada nas partidas será ativada quando conectarmos o servidor do jogo.");
+}
+</script>
+
+</body>
+</html>
