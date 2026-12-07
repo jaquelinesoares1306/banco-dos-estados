@@ -1,0 +1,14 @@
+
+{
+  "name": "banco-dos-estados",
+  "version": "1.0.0",
+  "description": "Jogo de tabuleiro online dos estados brasileiros",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
