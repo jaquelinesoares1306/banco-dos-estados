@@ -662,7 +662,8 @@ function renderBoard(game) {
       const ownerTag = document.createElement("div");
       ownerTag.className = "ownerTag";
       ownerTag.textContent = "Dono: " + owner.ownerName;
-      ownerTag.style.color = owner.ownerColor || "#f2d27b";
+     const ownerPlayer = game.players.find(p => p.name === owner.ownerName);
+ownerTag.style.color = ownerPlayer?.color || owner.ownerColor || "#f2d27b";
       tile.appendChild(ownerTag);
     }
 
