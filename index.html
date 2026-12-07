@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -18,12 +19,15 @@ label{display:block;margin:13px 0 6px}
 input{width:100%;padding:13px;border-radius:8px;border:1px solid #62768a;background:#101b2b;color:white;font-size:16px}
 button{width:100%;padding:14px;margin-top:13px;border:0;border-radius:8px;background:#d8b45b;color:#182536;font-weight:bold;font-size:16px}
 .secondary{background:#29445e;color:white}
+.ready{background:#287b58;color:white}
 .note{font-size:13px;color:#aebdca;line-height:1.5}
 #message{display:none;padding:12px;background:#30465b;border-radius:8px;margin:12px 0;line-height:1.5}
 #lobby{display:none}
 #players,#chat{background:#101b2b;border-radius:8px;padding:12px;margin-top:10px;min-height:45px;overflow-wrap:anywhere}
 #chat{height:180px;overflow-y:auto}
 .chatline{padding:6px 0;border-bottom:1px solid #30465b}
+.player{padding:10px;margin:6px 0;background:#20364d;border-radius:8px}
+.status{font-size:13px;color:#b9c9d8}
 footer{text-align:center;color:#8195a8;padding:20px;font-size:12px}
 </style>
 </head>
@@ -48,7 +52,7 @@ footer{text-align:center;color:#8195a8;padding:20px;font-size:12px}
 
 <section class="card">
 <h2>🔐 Criar uma sala</h2>
-<p class="note">Área exclusiva do administrador. Cada sala poderá receber até 4 jogadores.</p>
+<p class="note">Área exclusiva do administrador. Cada sala poderá receber de 2 a 4 jogadores.</p>
 <label>Chave do administrador</label>
 <input id="admin" type="password" placeholder="Chave de administrador">
 <label>Senha para os jogadores</label>
@@ -62,8 +66,20 @@ footer{text-align:center;color:#8195a8;padding:20px;font-size:12px}
 <h2>🏠 Sala de espera</h2>
 <p>Código da sala: <strong id="roomCode"></strong></p>
 <p>Compartilhe o código e a senha com os outros jogadores.</p>
-<h3>Jogadores conectados</h3>
+
+<h3>👥 Jogadores (<span id="playerCount">0</span>/4)</h3>
 <div id="players"></div>
+
+<button id="readyButton" class="ready" onclick="toggleReady()">ESTOU PRONTO</button>
+<p class="note" id="readyInfo">Marque quando estiver preparado para jogar.</p>
+
+<button id="startButton" onclick="startGame()" style="display:none">INICIAR PARTIDA</button>
+
+<div id="gameNotice" style="display:none;margin-top:15px;padding:14px;background:#29445e;border-radius:8px">
+<h2>🎲 Partida iniciada!</h2>
+<p>Todos estão prontos. Vamos preparar o tabuleiro!</p>
+</div>
+
 <h3>💬 Conversa da sala</h3>
 <div id="chat"></div>
 <label>Mensagem</label>
@@ -75,7 +91,11 @@ footer{text-align:center;color:#8195a8;padding:20px;font-size:12px}
 <footer>Banco dos Estados • Jogo de estratégia e negociação</footer>
 
 <script>
-let socket = null;
+let socket=null;
+let myToken=null;
+let isHost=false;
+let isReady=false;
+let gameStarted=false;
 
 function showMessage(text){
  const box=document.getElementById("message");
@@ -87,7 +107,7 @@ async function createRoom(){
  const adminKey=document.getElementById("admin").value.trim();
  const password=document.getElementById("newpassword").value;
 
- if(!adminKey || !password){
+ if(!adminKey||!password){
   showMessage("Preencha a chave do administrador e a senha da sala.");
   return;
  }
@@ -101,15 +121,15 @@ async function createRoom(){
   const data=await response.json();
 
   if(!response.ok){
-   showMessage(data.error || "Não foi possível criar a sala.");
+   showMessage(data.error||"Não foi possível criar a sala.");
    return;
   }
 
   document.getElementById("room").value=data.code;
   document.getElementById("password").value=password;
-  showMessage("Sala criada! Código: "+data.code+". Agora entre na sala com seu nome.");
+  showMessage("Sala criada! Código: "+data.code+". Agora entre usando seu nome.");
  }catch(error){
-  showMessage("Não foi possível conectar ao servidor. Verifique se o jogo está publicado.");
+  showMessage("Erro ao conectar ao servidor.");
  }
 }
 
@@ -118,7 +138,7 @@ async function joinRoom(){
  const code=document.getElementById("room").value.trim().toUpperCase();
  const password=document.getElementById("password").value;
 
- if(!name || !code || !password){
+ if(!name||!code||!password){
   showMessage("Preencha seu nome, código e senha.");
   return;
  }
@@ -132,13 +152,19 @@ async function joinRoom(){
   const data=await response.json();
 
   if(!response.ok){
-   showMessage(data.error || "Não foi possível entrar.");
+   showMessage(data.error||"Não foi possível entrar.");
    return;
   }
 
+  myToken=data.token;
+  isHost=Boolean(data.host);
+  isReady=false;
+  gameStarted=false;
+
   document.getElementById("lobby").style.display="block";
   document.getElementById("roomCode").textContent=data.code;
-  showPlayers(data.players);
+  renderPlayers(data.players);
+  updateButtons();
   showMessage("Você entrou na sala com sucesso!");
 
   const protocol=location.protocol==="https:"?"wss:":"ws:";
@@ -146,22 +172,108 @@ async function joinRoom(){
 
   socket.onmessage=function(event){
    const msg=JSON.parse(event.data);
-   if(msg.type==="connected") showPlayers(msg.players);
-   if(msg.type==="chat") addChat(msg.player,msg.message);
+
+   if(msg.type==="room_update"){
+    renderPlayers(msg.players);
+    if(msg.started) showGameStarted();
+   }
+
+   if(msg.type==="chat"){
+    addChat(msg.player,msg.message);
+   }
+
+   if(msg.type==="notice"){
+    showMessage(msg.message);
+   }
+
+   if(msg.type==="game_started"){
+    showGameStarted();
+   }
   };
 
   socket.onclose=function(){
-   showMessage("Conexão com a sala encerrada. Atualize a página para tentar novamente.");
+   showMessage("Conexão encerrada. Atualize a página para tentar novamente.");
   };
 
  }catch(error){
-  showMessage("Erro de conexão. Confira se o servidor está funcionando.");
+  showMessage("Erro de conexão. Verifique se o servidor está funcionando.");
  }
 }
 
-function showPlayers(players){
- document.getElementById("players").textContent=
- players.map((p,i)=>(i+1)+". "+p).join(" | ");
+function renderPlayers(players){
+ const container=document.getElementById("players");
+ container.innerHTML="";
+
+ document.getElementById("playerCount").textContent=players.length;
+
+ players.forEach((player,index)=>{
+  const div=document.createElement("div");
+  div.className="player";
+
+  const name=document.createElement("strong");
+  name.textContent=(index+1)+". "+player.name+(player.host?" 👑 Anfitrião":"");
+
+  const status=document.createElement("div");
+  status.className="status";
+  status.textContent=player.ready?"🟢 Pronto":"🟡 Aguardando";
+
+  div.appendChild(name);
+  div.appendChild(status);
+  container.appendChild(div);
+
+  if(player.name===document.getElementById("player").value.trim()){
+   isReady=player.ready;
+  }
+ });
+
+ updateButtons(players);
+}
+
+function updateButtons(players){
+ const readyButton=document.getElementById("readyButton");
+ const startButton=document.getElementById("startButton");
+ const info=document.getElementById("readyInfo");
+
+ readyButton.textContent=isReady?"CANCELAR PRONTIDÃO":"ESTOU PRONTO";
+
+ if(players){
+  const allReady=players.length>=2&&players.every(p=>p.ready);
+  startButton.style.display=isHost?"block":"none";
+  startButton.disabled=!allReady||gameStarted;
+  startButton.style.opacity=allReady?"1":"0.5";
+  info.textContent=players.length<2
+   ?"Aguardando pelo menos 2 jogadores."
+   :allReady
+    ?"Todos estão prontos! O anfitrião já pode iniciar."
+    :"Aguardando todos os jogadores ficarem prontos.";
+ }else{
+  startButton.style.display=isHost?"block":"none";
+ }
+}
+
+function toggleReady(){
+ if(!socket||socket.readyState!==WebSocket.OPEN){
+  showMessage("Conectando à sala. Aguarde um instante.");
+  return;
+ }
+ isReady=!isReady;
+ socket.send(JSON.stringify({type:"ready",ready:isReady}));
+}
+
+function startGame(){
+ if(!socket||socket.readyState!==WebSocket.OPEN){
+  showMessage("Sem conexão com a sala.");
+  return;
+ }
+ socket.send(JSON.stringify({type:"start"}));
+}
+
+function showGameStarted(){
+ gameStarted=true;
+ document.getElementById("readyButton").disabled=true;
+ document.getElementById("startButton").disabled=true;
+ document.getElementById("gameNotice").style.display="block";
+ showMessage("A partida foi iniciada!");
 }
 
 function addChat(player,message){
@@ -176,11 +288,14 @@ function addChat(player,message){
 function sendChat(){
  const input=document.getElementById("chatInput");
  const message=input.value.trim();
- if(!message) return;
- if(!socket || socket.readyState!==WebSocket.OPEN){
+
+ if(!message)return;
+
+ if(!socket||socket.readyState!==WebSocket.OPEN){
   showMessage("Aguarde a conexão com a sala.");
   return;
  }
+
  socket.send(JSON.stringify({type:"chat",message}));
  input.value="";
 }
