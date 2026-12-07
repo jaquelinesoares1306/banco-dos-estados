@@ -1,131 +1,189 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Banco dos Estados</title>
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;
- font-family:Arial,sans-serif;
- background:#101b2b;
- color:#fff;
- min-height:100vh;
-}
-header{
- text-align:center;
- padding:30px 15px 20px;
- background:linear-gradient(135deg,#123d35,#102b45);
- border-bottom:3px solid #d8b45b;
-}
+body{margin:0;background:#101b2b;color:white;font-family:Arial,sans-serif}
+header{text-align:center;padding:28px 15px;background:linear-gradient(135deg,#123d35,#102b45);border-bottom:3px solid #d8b45b}
 .logo{font-size:42px}
-h1{margin:8px 0;color:#f2d27b;font-size:30px}
-header p{color:#d8e2e8;margin:5px}
-main{max-width:480px;margin:25px auto;padding:15px}
-.card{
- background:#1b2b40;
- border:1px solid #38516a;
- border-radius:15px;
- padding:22px;
- margin-bottom:18px;
-}
+h1{color:#f2d27b;margin:8px 0}
+header p{color:#d8e2e8}
+main{max-width:480px;margin:22px auto;padding:14px}
+.card{background:#1b2b40;border:1px solid #38516a;border-radius:14px;padding:20px;margin-bottom:16px}
 h2{color:#f2d27b;margin-top:0;font-size:20px}
-label{display:block;margin:14px 0 6px;color:#dce5ed}
-input{
- width:100%;padding:14px;border-radius:8px;
- border:1px solid #62768a;background:#101b2b;
- color:white;font-size:16px;
-}
-button{
- width:100%;padding:15px;margin-top:14px;
- border:0;border-radius:9px;
- background:#d8b45b;color:#182536;
- font-size:16px;font-weight:bold;
- cursor:pointer;
-}
-button.secondary{background:#29445e;color:white}
-button:active{transform:scale(.98)}
+label{display:block;margin:13px 0 6px}
+input{width:100%;padding:13px;border-radius:8px;border:1px solid #62768a;background:#101b2b;color:white;font-size:16px}
+button{width:100%;padding:14px;margin-top:13px;border:0;border-radius:8px;background:#d8b45b;color:#182536;font-weight:bold;font-size:16px}
+.secondary{background:#29445e;color:white}
 .note{font-size:13px;color:#aebdca;line-height:1.5}
-#message{
- display:none;padding:12px;border-radius:8px;
- background:#30465b;margin-top:15px;line-height:1.5;
-}
+#message{display:none;padding:12px;background:#30465b;border-radius:8px;margin:12px 0;line-height:1.5}
+#lobby{display:none}
+#players,#chat{background:#101b2b;border-radius:8px;padding:12px;margin-top:10px;min-height:45px;overflow-wrap:anywhere}
+#chat{height:180px;overflow-y:auto}
+.chatline{padding:6px 0;border-bottom:1px solid #30465b}
 footer{text-align:center;color:#8195a8;padding:20px;font-size:12px}
 </style>
 </head>
 <body>
-
 <header>
- <div class="logo">🏦</div>
- <h1>BANCO DOS ESTADOS</h1>
- <p>O Brasil inteiro é seu tabuleiro!</p>
+<div class="logo">🏦</div>
+<h1>BANCO DOS ESTADOS</h1>
+<p>O Brasil inteiro é seu tabuleiro!</p>
 </header>
 
 <main>
- <section class="card">
-  <h2>🎲 Entrar no jogo</h2>
-  <label for="player">Nome do jogador</label>
-  <input id="player" maxlength="18" placeholder="Digite seu nome">
+<section class="card">
+<h2>🎲 Entrar no jogo</h2>
+<label>Nome do jogador</label>
+<input id="player" maxlength="18" placeholder="Digite seu nome">
+<label>Código da sala</label>
+<input id="room" maxlength="12" placeholder="Código da partida">
+<label>Senha da sala</label>
+<input id="password" type="password" placeholder="Senha da partida">
+<button onclick="joinRoom()">ENTRAR NA PARTIDA</button>
+</section>
 
-  <label for="room">Código da sala</label>
-  <input id="room" maxlength="12" placeholder="Código da partida">
+<section class="card">
+<h2>🔐 Criar uma sala</h2>
+<p class="note">Área exclusiva do administrador. Cada sala poderá receber até 4 jogadores.</p>
+<label>Chave do administrador</label>
+<input id="admin" type="password" placeholder="Chave de administrador">
+<label>Senha para os jogadores</label>
+<input id="newpassword" type="password" placeholder="Crie uma senha para a sala">
+<button class="secondary" onclick="createRoom()">CRIAR NOVA SALA</button>
+</section>
 
-  <label for="password">Senha da sala</label>
-  <input id="password" type="password" placeholder="Senha da partida">
+<div id="message"></div>
 
-  <button onclick="joinRoom()">ENTRAR NA PARTIDA</button>
- </section>
-
- <section class="card">
-  <h2>🔐 Criar uma sala</h2>
-  <p class="note">Área exclusiva do administrador. Até 4 jogadores podem participar de cada partida.</p>
-
-  <label for="admin">Chave do administrador</label>
-  <input id="admin" type="password" placeholder="Chave de acesso">
-
-  <label for="newpassword">Senha para os jogadores</label>
-  <input id="newpassword" type="password" placeholder="Crie uma senha para a sala">
-
-  <button class="secondary" onclick="createRoom()">CRIAR NOVA SALA</button>
- </section>
-
- <div id="message"></div>
+<section class="card" id="lobby">
+<h2>🏠 Sala de espera</h2>
+<p>Código da sala: <strong id="roomCode"></strong></p>
+<p>Compartilhe o código e a senha com os outros jogadores.</p>
+<h3>Jogadores conectados</h3>
+<div id="players"></div>
+<h3>💬 Conversa da sala</h3>
+<div id="chat"></div>
+<label>Mensagem</label>
+<input id="chatInput" maxlength="300" placeholder="Escreva uma mensagem">
+<button onclick="sendChat()">ENVIAR MENSAGEM</button>
+</section>
 </main>
 
-<footer>
- Banco dos Estados • Jogo de estratégia e negociação
-</footer>
+<footer>Banco dos Estados • Jogo de estratégia e negociação</footer>
 
 <script>
-function message(text){
+let socket = null;
+
+function showMessage(text){
  const box=document.getElementById("message");
  box.style.display="block";
  box.textContent=text;
 }
 
 async function createRoom(){
- const admin=document.getElementById("admin").value.trim();
+ const adminKey=document.getElementById("admin").value.trim();
  const password=document.getElementById("newpassword").value;
- if(!admin || !password){
-  message("Preencha a chave do administrador e a senha da sala.");
+
+ if(!adminKey || !password){
+  showMessage("Preencha a chave do administrador e a senha da sala.");
   return;
  }
- message("A criação de salas será ativada quando conectarmos o servidor do jogo.");
+
+ try{
+  const response=await fetch("/api/rooms",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({adminKey,password})
+  });
+  const data=await response.json();
+
+  if(!response.ok){
+   showMessage(data.error || "Não foi possível criar a sala.");
+   return;
+  }
+
+  document.getElementById("room").value=data.code;
+  document.getElementById("password").value=password;
+  showMessage("Sala criada! Código: "+data.code+". Agora entre na sala com seu nome.");
+ }catch(error){
+  showMessage("Não foi possível conectar ao servidor. Verifique se o jogo está publicado.");
+ }
 }
 
 async function joinRoom(){
- const player=document.getElementById("player").value.trim();
- const room=document.getElementById("room").value.trim();
+ const name=document.getElementById("player").value.trim();
+ const code=document.getElementById("room").value.trim().toUpperCase();
  const password=document.getElementById("password").value;
- if(!player || !room || !password){
-  message("Preencha seu nome, o código e a senha da sala.");
+
+ if(!name || !code || !password){
+  showMessage("Preencha seu nome, código e senha.");
   return;
  }
- message("A entrada nas partidas será ativada quando conectarmos o servidor do jogo.");
+
+ try{
+  const response=await fetch("/api/join",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({name,code,password})
+  });
+  const data=await response.json();
+
+  if(!response.ok){
+   showMessage(data.error || "Não foi possível entrar.");
+   return;
+  }
+
+  document.getElementById("lobby").style.display="block";
+  document.getElementById("roomCode").textContent=data.code;
+  showPlayers(data.players);
+  showMessage("Você entrou na sala com sucesso!");
+
+  const protocol=location.protocol==="https:"?"wss:":"ws:";
+  socket=new WebSocket(protocol+"//"+location.host+"/?code="+encodeURIComponent(data.code)+"&token="+encodeURIComponent(data.token));
+
+  socket.onmessage=function(event){
+   const msg=JSON.parse(event.data);
+   if(msg.type==="connected") showPlayers(msg.players);
+   if(msg.type==="chat") addChat(msg.player,msg.message);
+  };
+
+  socket.onclose=function(){
+   showMessage("Conexão com a sala encerrada. Atualize a página para tentar novamente.");
+  };
+
+ }catch(error){
+  showMessage("Erro de conexão. Confira se o servidor está funcionando.");
+ }
+}
+
+function showPlayers(players){
+ document.getElementById("players").textContent=
+ players.map((p,i)=>(i+1)+". "+p).join(" | ");
+}
+
+function addChat(player,message){
+ const line=document.createElement("div");
+ line.className="chatline";
+ line.textContent=player+": "+message;
+ const chat=document.getElementById("chat");
+ chat.appendChild(line);
+ chat.scrollTop=chat.scrollHeight;
+}
+
+function sendChat(){
+ const input=document.getElementById("chatInput");
+ const message=input.value.trim();
+ if(!message) return;
+ if(!socket || socket.readyState!==WebSocket.OPEN){
+  showMessage("Aguarde a conexão com a sala.");
+  return;
+ }
+ socket.send(JSON.stringify({type:"chat",message}));
+ input.value="";
 }
 </script>
-
 </body>
 </html>
